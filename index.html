@@ -162,12 +162,22 @@
   }
   /* "Change on a timer": when the slot runs out, an open home page swaps to the new theme by itself */
   let themeTick = 0;
+  /* chat/chat.js (inside the home page frame) says when there is an unsent message in its box */
+  let chatDraft = false;
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.bhChat !== true) return;
+    if ('draft' in d) chatDraft = !!d.draft;
+    if (d.open === false) chatDraft = false;
+  });
   function themeTimer() {
     clearTimeout(themeTick);
     if (!BH.user || !themeData) return;
     const ms = BHThemes.nextChange(themeData.cfg, themeData.mine);
     if (!ms) return;
-    themeTick = setTimeout(() => {
+    themeTick = setTimeout(function swap() {
+      /* someone is part-way through a chat message: hold the change and look again shortly */
+      if (chatDraft) { themeTick = setTimeout(swap, 15000); return; }
       const main = document.querySelector('.bh-frames iframe[name=main]');
       let onHome = !!shownTheme;
       try { onHome = /indexb\.htm$/i.test(main.contentWindow.location.pathname); } catch (err) { /* file:// - go by what the frame last reported */ }

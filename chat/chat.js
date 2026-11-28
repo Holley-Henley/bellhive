@@ -241,8 +241,25 @@
   };
 
   /* ---------------- composer ---------------- */
+  /* The unsent message is kept for this browser tab, so it survives the home page reloading
+     (timed theme change, the star in the menu) or an accidental refresh. The home page is also
+     told when something is half-typed, so a timed theme change waits until it is sent. */
+  const DRAFT_KEY = 'bh-chat-draft';
+  let draftTold = null;
+  function saveDraft() {
+    try { if (input.value) sessionStorage.setItem(DRAFT_KEY, input.value); else sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* storage blocked */ }
+    const has = !!input.value.trim();
+    if (has !== draftTold) { draftTold = has; tell({ draft: has }); }
+  }
+  function restoreDraft() {
+    let d = '';
+    try { d = sessionStorage.getItem(DRAFT_KEY) || ''; } catch (e) { /* storage blocked */ }
+    if (!d || input.value) return false;
+    input.value = d; grow(); saveDraft();
+    return true;
+  }
   function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight + 2, 120) + 'px'; send.disabled = !input.value.trim(); }
-  input.addEventListener('input', () => { grow(); if (input.value.trim()) pingTyping(); });
+  input.addEventListener('input', () => { grow(); saveDraft(); if (input.value.trim()) pingTyping(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ch-form').requestSubmit(); }
   });
@@ -250,7 +267,7 @@
     e.preventDefault();
     const text = input.value;
     if (!text.trim()) return;
-    input.value = ''; grow();
+    input.value = ''; grow(); saveDraft();
     sendText(text);
   });
   $('ch-jump').onclick = () => { toBottom(); markRead(); };
@@ -289,7 +306,11 @@
       await loadLatest();
       render(); toBottom();
       input.disabled = false; grow();
-      if (!embedded || location.hash === '#focus') input.focus();
+      const hadDraft = restoreDraft();
+      if (!embedded || location.hash === '#focus' || hadDraft) {
+        input.focus();
+        if (hadDraft) { const n = input.value.length; input.setSelectionRange(n, n); }
+      }
 
       await C.realtimeAuth();
       dbChannel = BH.sb.channel('chat-db-' + Math.random().toString(36).slice(2, 8))
