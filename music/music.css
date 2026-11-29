@@ -11,7 +11,10 @@
   background: var(--bh-accent); color: var(--bh-accent-ink); box-shadow: 0 4px 14px rgba(0,0,0,.3); transition: transform .12s, background .12s; }
 .mu-hero-play:hover { transform: scale(1.06); background: #f5c25e; }
 .mu-hero-play:disabled { opacity: .4; cursor: default; transform: none; }
-.mu-hero-play .ti { font-size: 30px; }
+.mu-hero-play .ti { font-size: 34px; -webkit-text-stroke: 1.5px currentColor; }
+.mu-svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+.mu-pb.big .mu-svg { width: 22px; height: 22px; }
+.mu-hover-play .mu-svg { width: 18px; height: 18px; }
 .mu-hero-txt { flex: 1; min-width: 200px; }
 .mu-hero-t { font: 800 20px var(--bh-font); }
 .mu-hero-sub { font-size: 13px; color: rgba(255,255,255,.75); margin-top: 2px; overflow-wrap: anywhere; }

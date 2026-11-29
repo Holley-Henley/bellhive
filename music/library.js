@@ -73,6 +73,20 @@
   const cmp = (a, b) => String(a || '￿').localeCompare(String(b || '￿'), 'en', { sensitivity: 'base', numeric: true });
   const sortName = (s) => String(s || '').replace(/^(the|a)\s+/i, '');
   const ico = (name) => el('i', { class: 'ti ti-' + name, 'aria-hidden': 'true' });
+  /* solid player symbols, drawn inline (the Tabler webfont has no filled player icons) */
+  const SHAPES = {
+    play: 'M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z',
+    pause: 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z',
+    prev: 'M5 5h2.5v14H5zM19 5.8v12.4a.8.8 0 0 1-1.25.66L9.4 12.66a.8.8 0 0 1 0-1.32l8.35-6.2A.8.8 0 0 1 19 5.8z',
+    next: 'M16.5 5H19v14h-2.5zM5 5.8v12.4a.8.8 0 0 0 1.25.66l8.35-6.2a.8.8 0 0 0 0-1.32L6.25 5.14A.8.8 0 0 0 5 5.8z',
+  };
+  const shape = (k) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'mu-svg'); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', SHAPES[k]); s.append(p);
+    return s;
+  };
   const len = (s) => { if (s == null) return '—'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + ':' + pad(m) + ':' + pad(s % 60) : m + ':' + pad(s % 60); };
   const hrs = (s) => (s >= 36000 ? Math.round(s / 3600).toLocaleString('en-US') : (s / 3600).toFixed(1));
   const fileSize = (n) => (n >= 1099511627776 ? (n / 1099511627776).toFixed(2) + ' TB' : n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB');
@@ -399,7 +413,7 @@
     const order = { albums: 'Albums', artists: 'Artists', songs: 'Songs' }[S.view] + ' order, sorted by ' + SORTS[S.view][S.sort[S.view]].label;
     H = {
       filtered: what.length > 0, libName: (libInfo() && libInfo().name) || 'Music',
-      play: el('button', { class: 'mu-hero-play', type: 'button', disabled: !ok.length, onclick: () => playList(list) }, ico('player-play-filled')),
+      play: el('button', { class: 'mu-hero-play', type: 'button', disabled: !ok.length, onclick: () => addAndPlay(list) }, ico('plus')),
       title: el('div', { class: 'mu-hero-t' }),
       shuffle: el('button', { class: 'mu-tog', type: 'button', title: 'Shuffle on or off (remembered)', onclick: toggleShuffle }),
       repeat: el('button', { class: 'mu-tog', type: 'button', title: 'Repeat: off, the whole queue, or one song (remembered)', onclick: cycleRepeat }),
@@ -414,9 +428,9 @@
   }
   function syncHero() {
     if (!H) return;
-    H.title.textContent = (P.shuffle ? 'Shuffle ' : 'Play ') + (H.filtered ? 'these songs' : 'the whole ' + H.libName + ' library');
-    H.play.title = H.title.textContent;
-    H.play.setAttribute('aria-label', H.title.textContent);
+    H.title.textContent = 'Add current selections to playlist and play';
+    H.play.title = H.title.textContent + (P.shuffle ? ' (shuffled)' : '');
+    H.play.setAttribute('aria-label', H.play.title);
     H.shuffle.classList.toggle('on', P.shuffle);
     H.shuffle.replaceChildren(ico('arrows-shuffle'), 'Shuffle: ' + (P.shuffle ? 'On' : 'Off'));
     H.repeat.classList.toggle('on', P.repeat !== 'off');
@@ -433,7 +447,7 @@
       el('div', { class: 'lb-grid' }, shown.map((a) => el('div', { class: 'lb-card', role: 'button', tabindex: '0', onclick: () => openAlbum(a), onkeydown: (e) => { if (e.key === 'Enter') openAlbum(a); } },
         el('div', { class: 'lb-cover-wrap' }, artBox(a),
           a.extra && a.extra.mb_status === 'matched' && S.admin ? el('span', { class: 'mu-mb', title: 'Matched in MusicBrainz' }, 'MB') : null,
-          el('button', { class: 'mu-hover-play', type: 'button', title: 'Play album', onclick: (e) => { e.stopPropagation(); playList(a.tracks); } }, ico('player-play-filled'))),
+          el('button', { class: 'mu-hover-play', type: 'button', title: 'Play album', onclick: (e) => { e.stopPropagation(); playList(a.tracks); } }, shape('play'))),
         el('div', { class: 'lb-card-title' }, a.title),
         el('div', { class: 'ty-sub' }, a.artist),
         el('div', { class: 'ty-sub' }, [a.year, plural(a.tracks.length, 'song')].filter(Boolean).join(' · '))))),
@@ -711,6 +725,19 @@
     P.q = q; P.i = i;
     go();
   }
+  /* the big (+) button: add what is shown to the end of the playlist and start playing the first of them
+     (shuffled when Shuffle is on). With nothing playing it simply starts a new playlist. */
+  function addAndPlay(list) {
+    if (!P.q.length) return playList(list);
+    const q = playable(list);
+    if (!q.length) return;
+    const at = P.q.length;
+    if (P.orig) P.orig.push(...q);
+    P.q.push(...(P.shuffle ? shuffled(q) : q));
+    P.i = at;
+    toast('Added ' + plural(q.length, 'song') + ' to the playlist', 'ok');
+    go();
+  }
   function addToQueue(list) {
     const q = playable(list);
     if (!q.length) return;
@@ -777,7 +804,7 @@
   audio.addEventListener('pause', () => renderPlayer());
 
   function initPlayer() {
-    const pb = (icon, title, fn, cls) => el('button', { class: 'mu-pb ' + (cls || ''), type: 'button', title, 'aria-label': title, onclick: fn }, ico(icon));
+    const pb = (icon, title, fn, cls) => el('button', { class: 'mu-pb ' + (cls || ''), type: 'button', title, 'aria-label': title, onclick: fn }, SHAPES[icon] ? shape(icon) : ico(icon));
     const seek = el('input', { type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': 'Position' });
     const cur = el('span', null, '0:00'), dur = el('span', null, '0:00');
     let dragging = false;
@@ -795,7 +822,7 @@
     const E = {
       art: el('div', { class: 'mu-art', title: 'Open album' }, ico('disc')),
       title: el('div', { class: 'mu-now-t' }), artist: el('div', { class: 'mu-now-a' }),
-      play: pb('player-play-filled', 'Play', toggle, 'big'),
+      play: pb('play', 'Play', toggle, 'big'),
       shuffle: pb('arrows-shuffle', 'Shuffle', toggleShuffle),
       repeat: pb('repeat', 'Repeat', cycleRepeat),
       artKey: null,
@@ -804,7 +831,7 @@
     bar.append(
       el('div', { class: 'mu-now' }, E.art, el('div', null, E.title, E.artist)),
       el('div', { class: 'mu-ctl' },
-        el('div', { class: 'mu-btns' }, E.shuffle, pb('player-skip-back-filled', 'Previous', prev), E.play, pb('player-skip-forward-filled', 'Next', () => next('manual')), E.repeat),
+        el('div', { class: 'mu-btns' }, E.shuffle, pb('prev', 'Previous song', prev), E.play, pb('next', 'Next song', () => next('manual')), E.repeat),
         el('div', { class: 'mu-seek' }, cur, seek, dur)),
       el('div', { class: 'mu-right' },
         ico('volume'), vol,
@@ -831,7 +858,7 @@
     E.artist.textContent = [t.artist, t.al.title].filter(Boolean).join(' — ') + (P.q.length > 1 ? '  ·  ' + (P.i + 1) + ' of ' + P.q.length : '');
     if (E.artKey !== t.al.key) { E.artKey = t.al.key; const box = artBox(t.al); E.art.replaceChildren(...box.childNodes); if (box._a) { E.art._a = box._a; io.observe(E.art); } }
     const playing = !audio.paused && !P.ended;
-    E.play.replaceChildren(ico(playing ? 'player-pause-filled' : 'player-play-filled'));
+    E.play.replaceChildren(shape(playing ? 'pause' : 'play'));
     E.play.title = playing ? 'Pause' : 'Play';
     E.shuffle.classList.toggle('on', P.shuffle);
     E.repeat.classList.toggle('on', P.repeat !== 'off');
