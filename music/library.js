@@ -17,6 +17,9 @@
  * short-lived Dropbox links from the music edge function.
  * Player: pick a song and either play just it or keep going with what follows (the "Play:"
  * choice, remembered per browser); Play / Shuffle / Add to queue on albums and song lists.
+ * The big Play panel above the tabs plays everything the current tab shows (library + genre +
+ * artist + search), in that tab's sort order. Shuffle and Repeat are remembered per browser
+ * (bh-music-mode) and are the same settings as the player bar's buttons.
  * ============================================================ */
 (function () {
   const { el, toast, modal } = BH.ui;
@@ -371,10 +374,53 @@
       el('div', { class: 'mu-tabs' }, tab('albums', 'Albums', 'disc', albums.length), tab('artists', 'Artists', 'microphone-2', artists.length), tab('songs', 'Songs', 'music', songs.length)),
       S.artist ? el('span', { class: 'mu-filter-chip' }, 'Artist: ' + S.artist, el('button', { type: 'button', title: 'Show every artist', onclick: () => { S.artist = ''; renderBody(); } }, '×')) : null,
       el('span', { class: 'sp' }), contSel, genreSel, sortSel));
+    body.prepend(renderHero(playShown(albums, songs, artists)));
     if (S.view === 'albums') body.append(albumGrid(albums));
     else if (S.view === 'artists') body.append(artistGrid(artists));
     else body.append(songList(songs));
     markNow();
+  }
+  /* every song the current tab shows, in that tab's order */
+  function playShown(albums, songs, artists) {
+    if (S.view === 'songs') return songs;
+    const seen = new Set(), out = [];
+    const add = (t) => { if (!seen.has(t)) { seen.add(t); out.push(t); } };
+    if (S.view === 'albums') albums.forEach((a) => (S.artist ? a.tracks.filter((t) => t.artist === S.artist || a.artist === S.artist) : a.tracks).forEach(add));
+    else artists.forEach((r) => r.albums.slice().sort(SORTS.albums.artist.fn).forEach((a) => (a.artist === 'Various Artists' ? a.tracks.filter((t) => t.artist === r.name) : a.tracks).forEach(add)));
+    return out;
+  }
+  /* the big Play panel: plays what is shown, with the remembered Shuffle / Repeat */
+  let H = null;
+  function renderHero(list) {
+    const ok = list.filter(canPlay);
+    const secs = ok.reduce((s, t) => s + (Number(t.duration_seconds) || 0), 0);
+    const q = S.q.trim();
+    const what = [S.genre && 'Genre: ' + S.genre, S.artist && 'Artist: ' + S.artist, q && 'Search: “' + q + '”'].filter(Boolean);
+    const order = { albums: 'Albums', artists: 'Artists', songs: 'Songs' }[S.view] + ' order, sorted by ' + SORTS[S.view][S.sort[S.view]].label;
+    H = {
+      filtered: what.length > 0, libName: (libInfo() && libInfo().name) || 'Music',
+      play: el('button', { class: 'mu-hero-play', type: 'button', disabled: !ok.length, onclick: () => playList(list) }, ico('player-play-filled')),
+      title: el('div', { class: 'mu-hero-t' }),
+      shuffle: el('button', { class: 'mu-tog', type: 'button', title: 'Shuffle on or off (remembered)', onclick: toggleShuffle }),
+      repeat: el('button', { class: 'mu-tog', type: 'button', title: 'Repeat: off, the whole queue, or one song (remembered)', onclick: cycleRepeat }),
+    };
+    syncHero();
+    return el('div', { class: 'mu-hero' }, H.play,
+      el('div', { class: 'mu-hero-txt' }, H.title,
+        el('div', { class: 'mu-hero-sub' }, plural(ok.length, 'song') + ' · ' + (secs >= 3600 ? hrs(secs) + ' h' : len(secs))
+          + (list.length > ok.length ? ' · ' + plural(list.length - ok.length, 'song') + ' this browser can\'t play' : '')),
+        el('div', { class: 'mu-hero-sub' }, [...what, order].join(' · '))),
+      el('div', { class: 'mu-hero-togs' }, H.shuffle, H.repeat));
+  }
+  function syncHero() {
+    if (!H) return;
+    H.title.textContent = (P.shuffle ? 'Shuffle ' : 'Play ') + (H.filtered ? 'these songs' : 'the whole ' + H.libName + ' library');
+    H.play.title = H.title.textContent;
+    H.play.setAttribute('aria-label', H.title.textContent);
+    H.shuffle.classList.toggle('on', P.shuffle);
+    H.shuffle.replaceChildren(ico('arrows-shuffle'), 'Shuffle: ' + (P.shuffle ? 'On' : 'Off'));
+    H.repeat.classList.toggle('on', P.repeat !== 'off');
+    H.repeat.replaceChildren(ico(P.repeat === 'one' ? 'repeat-once' : 'repeat'), 'Repeat: ' + { off: 'Off', all: 'All', one: 'One song' }[P.repeat]);
   }
   function more(total, n) {
     return total > n ? el('div', { class: 'lb-more' }, el('button', { class: 'bh-btn', type: 'button', onclick: () => { S.limit += 240; renderBody(); } }, 'Show more (' + (total - n).toLocaleString('en-US') + ' left)')) : null;
@@ -409,8 +455,8 @@
     const shown = list.slice(0, S.limit * 2);
     return el('div', null,
       el('div', { class: 'mu-bar' },
-        el('button', { class: 'bh-btn primary sm', type: 'button', onclick: () => playList(list) }, ico('player-play'), 'Play ' + (list.length === S.tracks.length ? 'all' : 'these')),
-        el('button', { class: 'bh-btn sm', type: 'button', onclick: () => playList(list, 0, true) }, ico('arrows-shuffle'), 'Shuffle'),
+        el('button', { class: 'bh-btn primary sm', type: 'button', onclick: () => playList(list, null, false) }, ico('player-play'), 'Play ' + (list.length === S.tracks.length ? 'all' : 'these')),
+        el('button', { class: 'bh-btn sm', type: 'button', onclick: () => playList(list, null, true) }, ico('arrows-shuffle'), 'Shuffle'),
         el('button', { class: 'bh-btn sm', type: 'button', onclick: () => addToQueue(list) }, ico('playlist-add'), 'Add to queue'),
         el('span', { class: 'ty-sub' }, plural(list.length, 'song') + ' · ' + len(list.reduce((s, t) => s + (Number(t.duration_seconds) || 0), 0)))),
       el('div', { class: 'bh-card' },
@@ -465,8 +511,8 @@
             el('div', { class: 'ty-sub lb-wrap' }, info),
             a.genre ? el('div', { class: 'ty-sub lb-wrap' }, a.genre) : null,
             el('div', { class: 'mu-album-acts' },
-              el('button', { class: 'bh-btn sm primary', type: 'button', onclick: () => playList(a.tracks) }, ico('player-play'), 'Play'),
-              el('button', { class: 'bh-btn sm', type: 'button', onclick: () => playList(a.tracks, 0, true) }, ico('arrows-shuffle'), 'Shuffle'),
+              el('button', { class: 'bh-btn sm primary', type: 'button', onclick: () => playList(a.tracks, null, false) }, ico('player-play'), 'Play'),
+              el('button', { class: 'bh-btn sm', type: 'button', onclick: () => playList(a.tracks, null, true) }, ico('arrows-shuffle'), 'Shuffle'),
               el('button', { class: 'bh-btn sm', type: 'button', onclick: () => addToQueue(a.tracks) }, ico('playlist-add'), 'Add to queue'),
               S.admin ? el('button', { class: 'bh-btn sm', type: 'button', onclick: () => openLookup(a, reopen) }, ico('world-search'), 'Look Up Online') : null))),
         el('div', { class: 'mu-tracks' }, rows),
@@ -626,9 +672,15 @@
   /* ---------- player ---------- */
   const audio = new Audio();
   audio.preload = 'auto';
-  const P = { q: [], i: -1, orig: null, shuffle: false, repeat: 'off', ended: false, turn: 0, errors: 0, el: null };
+  const MODE = store('bh-music-mode') || {};
+  const P = { q: [], i: -1, orig: null, shuffle: MODE.shuffle === true, repeat: ['off', 'all', 'one'].includes(MODE.repeat) ? MODE.repeat : 'off', ended: false, turn: 0, errors: 0, el: null };
+  const saveMode = () => store('bh-music-mode', { shuffle: P.shuffle, repeat: P.repeat });
   const LINKS = new Map();
-  const canPlay = (t) => { const mt = MIME[t.ext]; return !!mt && audio.canPlayType(mt) !== ''; };
+  const CANPLAY = new Map();
+  const canPlay = (t) => {
+    if (!CANPLAY.has(t.ext)) { const mt = MIME[t.ext]; CANPLAY.set(t.ext, !!mt && audio.canPlayType(mt) !== ''); }
+    return CANPLAY.get(t.ext);
+  };
   async function linkFor(t) {
     const c = LINKS.get(t.id);
     if (c && c.until > Date.now()) return c.url;
@@ -641,14 +693,21 @@
     if (n) toast(plural(n, 'song') + ' in a format this browser can\'t play ' + (n === 1 ? 'was' : 'were') + ' left out - Download still works.');
     return ok;
   }
-  function playList(list, start = 0, shuffle = false) {
-    const first = list[start];
+  /* start: index of the song picked (null = from the top); shuffle defaults to the remembered setting.
+     Shuffling keeps a picked song first and shuffles the whole rest of the list. */
+  function playList(list, start = null, shuffle = P.shuffle) {
+    const first = start == null ? null : list[start];
     let q = playable(list);
     if (!q.length) return;
     let i = first ? Math.max(0, q.indexOf(first)) : 0;
-    P.shuffle = shuffle;
     P.orig = q.slice();
-    if (shuffle) { q = shuffled(q); i = 0; }
+    if (shuffle) {
+      const pin = first && q.includes(first) ? first : null;
+      q = shuffled(pin ? q.filter((t) => t !== pin) : q);
+      if (pin) q.unshift(pin);
+      i = 0;
+    }
+    if (P.shuffle !== shuffle) { P.shuffle = shuffle; saveMode(); }
     P.q = q; P.i = i;
     go();
   }
@@ -697,8 +756,14 @@
   function toggleShuffle() {
     const cur = P.q[P.i];
     P.shuffle = !P.shuffle;
+    saveMode();
     if (P.shuffle) { P.orig = P.q.slice(); const rest = shuffled(P.q.filter((t, k) => k !== P.i)); P.q = cur ? [cur, ...rest] : rest; P.i = cur ? 0 : -1; }
     else if (P.orig) { P.q = P.orig.slice(); P.i = cur ? P.q.indexOf(cur) : -1; }
+    renderPlayer();
+  }
+  function cycleRepeat() {
+    P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off';
+    saveMode();
     renderPlayer();
   }
   audio.addEventListener('ended', () => next('auto'));
@@ -732,7 +797,7 @@
       title: el('div', { class: 'mu-now-t' }), artist: el('div', { class: 'mu-now-a' }),
       play: pb('player-play-filled', 'Play', toggle, 'big'),
       shuffle: pb('arrows-shuffle', 'Shuffle', toggleShuffle),
-      repeat: pb('repeat', 'Repeat', () => { P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off'; renderPlayer(); }),
+      repeat: pb('repeat', 'Repeat', cycleRepeat),
       artKey: null,
     };
     E.art.addEventListener('click', () => { const t = P.q[P.i]; if (t) openAlbum(t.al); });
@@ -756,6 +821,7 @@
     }
   }
   function renderPlayer() {
+    syncHero();
     const E = P.el;
     if (!E) return;
     if (!P.q.length) { bar.classList.add('bh-gone'); return; }
@@ -784,8 +850,10 @@
   }
   function openQueue() {
     const box = el('div', { class: 'mu-queue' });
+    /* only a window around the current song is drawn (the queue itself can hold the whole library) */
     const draw = () => {
-      box.replaceChildren(...P.q.map((t, k) => el('div', { class: 'mu-q' + (k === P.i ? ' now' : k < P.i ? ' past' : ''), onclick: () => { P.i = k; go(); draw(); } },
+      const from = Math.max(0, P.i - 20), to = Math.min(P.q.length, Math.max(P.i, 0) + 200);
+      box.replaceChildren(...P.q.slice(from, to).map((t, j) => { const k = from + j; return el('div', { class: 'mu-q' + (k === P.i ? ' now' : k < P.i ? ' past' : ''), onclick: () => { P.i = k; go(); draw(); } },
         el('span', { class: 'n' }, k + 1), artBox(t.al, 'sm'),
         el('div', { class: 'ty-title' }, el('div', { class: 'ty-name' }, t.title || baseOf(t.path)), el('div', { class: 'ty-sub' }, [t.artist, t.al.title].filter(Boolean).join(' — '))),
         el('span', { class: 'ty-len' }, len(t.duration_seconds)),
@@ -796,7 +864,9 @@
           if (P.orig) { const o = P.orig.indexOf(t); if (o >= 0) P.orig.splice(o, 1); }
           if (k < P.i) P.i--;
           draw(); renderPlayer();
-        } }, ico('x')))));
+        } }, ico('x'))); }));
+      if (from > 0) box.prepend(el('div', { class: 'bh-empty' }, plural(from, 'earlier song') + ' before these'));
+      if (to < P.q.length) box.append(el('div', { class: 'bh-empty' }, plural(P.q.length - to, 'more song') + ' after these'));
       if (!P.q.length) box.append(el('div', { class: 'bh-empty' }, 'The queue is empty.'));
       const now = box.querySelector('.now');
       if (now) setTimeout(() => now.scrollIntoView({ block: 'center' }), 30);
