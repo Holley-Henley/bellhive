@@ -17,9 +17,14 @@
  * short-lived Dropbox links from the music edge function.
  * Player: pick a song and either play just it or keep going with what follows (the "Play:"
  * choice, remembered per browser); Play / Shuffle / Add to queue on albums and song lists.
- * The big Play panel above the tabs plays everything the current tab shows (library + genre +
- * artist + search), in that tab's sort order. Shuffle and Repeat are remembered per browser
- * (bh-music-mode) and are the same settings as the player bar's buttons.
+ * The big (+) panel above the tabs adds the songs that match what the current tab shows (library +
+ * genre + artist + search) to the playlist, in that tab's sort order, and plays the first of them.
+ * Matching is per song (trackMatches): an album card shows when any of its songs match, but only the
+ * matching songs are added; searching an album's name or artist matches all of its songs. Songs
+ * already in the playlist are not added twice. A song can have several genres (the scanner joins
+ * them with "; "); the Genre list counts each one and a song matches any of its genres.
+ * Shuffle and Repeat are remembered per browser (bh-music-mode) and are the same settings as the
+ * player bar's buttons.
  * ============================================================ */
 (function () {
   const { el, toast, modal } = BH.ui;
@@ -92,7 +97,8 @@
   const fileSize = (n) => (n >= 1099511627776 ? (n / 1099511627776).toFixed(2) + ' TB' : n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB');
   const dirOf = (p) => String(p || '').replace(/\/[^/]*$/, '');
   const baseOf = (p) => String(p || '').split('/').pop() || '';
-  const genre1 = (g) => (g ? String(g).split(';')[0].trim() : '');
+  /* every genre of a song; split on ";" only - names like "R&B/Soul" contain "/" */
+  const genresOf = (g) => [...new Set(String(g || '').split(';').map((s) => s.trim()).filter(Boolean))];
   const plural = (n, one, many) => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many || one + 's');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const shuffled = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -181,8 +187,11 @@
         added: tracks.reduce((m, t) => (t.indexed_at > m ? t.indexed_at : m), ''),
         exts: [...new Set(tracks.map((t) => (t.ext || '').toUpperCase()))].join(' + '),
       };
-      a.hay = [a.title, a.artist, a.year, a.genre].join(' ').toLowerCase() + ' ' + tracks.map((t) => t.hay).join(' ');
-      tracks.forEach((t) => { t.al = a; });
+      a.head = [a.title, a.artist, a.year].join(' ').toLowerCase();
+      /* the online match's genres stand in only when none of the album's songs has one */
+      const own = tracks.some((t) => t.genre);
+      const fallback = own ? [] : genresOf(x && x.mb_genre);
+      tracks.forEach((t) => { t.al = a; t.genres = own ? genresOf(t.genre) : fallback; });
       return a;
     });
     S.albumByKey = new Map(S.albums.map((a) => [a.key, a]));
@@ -201,26 +210,28 @@
 
   /* ---------- filtering ---------- */
   const words = () => S.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const inGenre = (t) => !S.genre || t.genres.includes(S.genre);
+  /* one song against the artist, genre and search filters; a search word may be in the song's own
+     details or in its album's title / artist, so searching an album name matches all its songs */
+  function trackMatches(t, w) {
+    if (S.artist && t.artist !== S.artist && t.al.artist !== S.artist) return false;
+    if (!inGenre(t)) return false;
+    return w.every((x) => t.hay.includes(x) || t.al.head.includes(x));
+  }
+  /* an artist's songs: on a Various Artists album only the ones they sing */
+  const artistTracks = (r, a) => (a.artist === 'Various Artists' ? a.tracks.filter((t) => t.artist === r.name) : a.tracks);
   function albumsShown() {
     const w = words();
-    return S.albums.filter((a) => {
-      if (S.artist && a.artist !== S.artist && !a.tracks.some((t) => t.artist === S.artist)) return false;
-      if (S.genre && genre1(a.genre) !== S.genre && !a.tracks.some((t) => genre1(t.genre) === S.genre)) return false;
-      return w.every((x) => a.hay.includes(x));
-    }).sort(SORTS.albums[S.sort.albums].fn);
+    return S.albums.filter((a) => a.tracks.some((t) => trackMatches(t, w))).sort(SORTS.albums[S.sort.albums].fn);
   }
   function songsShown() {
     const w = words();
-    return S.tracks.filter((t) => {
-      if (S.artist && t.artist !== S.artist && t.al.artist !== S.artist) return false;
-      if (S.genre && genre1(t.genre) !== S.genre) return false;
-      return w.every((x) => t.hay.includes(x));
-    }).sort(SORTS.songs[S.sort.songs].fn);
+    return S.tracks.filter((t) => trackMatches(t, w)).sort(SORTS.songs[S.sort.songs].fn);
   }
   function artistsShown() {
     const w = words();
     return S.artists.filter((r) => {
-      if (S.genre && !r.albums.some((a) => genre1(a.genre) === S.genre)) return false;
+      if (S.genre && !r.albums.some((a) => artistTracks(r, a).some(inGenre))) return false;
       return w.every((x) => r.name.toLowerCase().includes(x));
     }).sort(SORTS.artists[S.sort.artists].fn);
   }
@@ -376,7 +387,7 @@
     const sortSel = el('select', { class: 'ty-select', 'aria-label': 'Sort', onchange: (e) => { S.sort[S.view] = e.target.value; remember(); renderBody(); } },
       Object.keys(SORTS[S.view]).map((k) => el('option', { value: k, selected: k === S.sort[S.view] }, 'Sort: ' + SORTS[S.view][k].label)));
     const genres = new Map();
-    S.tracks.forEach((t) => { const g = genre1(t.genre); if (g) genres.set(g, (genres.get(g) || 0) + 1); });
+    S.tracks.forEach((t) => t.genres.forEach((g) => genres.set(g, (genres.get(g) || 0) + 1)));
     const genreSel = el('select', { class: 'ty-select lb-genre', 'aria-label': 'Genre', onchange: (e) => { S.genre = e.target.value; S.limit = 120; renderBody(); } },
       el('option', { value: '' }, 'All genres'),
       [...genres.keys()].sort(cmp).map((g) => el('option', { value: g, selected: g === S.genre }, g + ' (' + genres.get(g) + ')')));
@@ -394,13 +405,14 @@
     else body.append(songList(songs));
     markNow();
   }
-  /* every song the current tab shows, in that tab's order */
+  /* the songs that match what the current tab shows, in that tab's order */
   function playShown(albums, songs, artists) {
     if (S.view === 'songs') return songs;
     const seen = new Set(), out = [];
     const add = (t) => { if (!seen.has(t)) { seen.add(t); out.push(t); } };
-    if (S.view === 'albums') albums.forEach((a) => (S.artist ? a.tracks.filter((t) => t.artist === S.artist || a.artist === S.artist) : a.tracks).forEach(add));
-    else artists.forEach((r) => r.albums.slice().sort(SORTS.albums.artist.fn).forEach((a) => (a.artist === 'Various Artists' ? a.tracks.filter((t) => t.artist === r.name) : a.tracks).forEach(add)));
+    if (S.view === 'albums') { const w = words(); albums.forEach((a) => a.tracks.filter((t) => trackMatches(t, w)).forEach(add)); }
+    /* the Artists tab searches artist names, so only the genre narrows their songs */
+    else artists.forEach((r) => r.albums.slice().sort(SORTS.albums.artist.fn).forEach((a) => artistTracks(r, a).filter(inGenre).forEach(add)));
     return out;
   }
   /* the big Play panel: plays what is shown, with the remembered Shuffle / Repeat */
@@ -726,16 +738,27 @@
     go();
   }
   /* the big (+) button: add what is shown to the end of the playlist and start playing the first of them
-     (shuffled when Shuffle is on). With nothing playing it simply starts a new playlist. */
+     (shuffled when Shuffle is on). With nothing playing it simply starts a new playlist. Songs already
+     in the playlist are not added again; if all of them are, it jumps to the first one instead. */
   function addAndPlay(list) {
     if (!P.q.length) return playList(list);
     const q = playable(list);
     if (!q.length) return;
+    const have = new Set(P.q.map((t) => t.id));
+    const fresh = q.filter((t) => !have.has(t.id));
+    const dup = q.length - fresh.length;
+    if (!fresh.length) {
+      const k = P.q.findIndex((t) => t.id === q[0].id);
+      toast((dup === 1 ? 'That song is' : 'All ' + plural(dup, 'song') + ' are') + ' already in the playlist - playing from there.');
+      if (k === P.i && !P.ended && !audio.paused) return;
+      P.i = k; go();
+      return;
+    }
     const at = P.q.length;
-    if (P.orig) P.orig.push(...q);
-    P.q.push(...(P.shuffle ? shuffled(q) : q));
+    if (P.orig) P.orig.push(...fresh);
+    P.q.push(...(P.shuffle ? shuffled(fresh) : fresh));
     P.i = at;
-    toast('Added ' + plural(q.length, 'song') + ' to the playlist', 'ok');
+    toast('Added ' + plural(fresh.length, 'song') + ' to the playlist' + (dup ? ', ' + dup.toLocaleString('en-US') + ' already in it' : ''), 'ok');
     go();
   }
   function addToQueue(list) {
