@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Chrisware / bellhive99.com - CAMPSITES
+     Campgrounds we have been to (or want to), every campsite we rated, and the photos.
+     Data: supabase/campsites.sql (its own schema, built to be split off into its own app).
+     campsites/data.js is the only file that talks to bellhive; campsites.js is the app. -->
+<title>Campsites · bellhive99</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../auth/auth.css">
+<link rel="stylesheet" href="../audiobooks/audiobooks.css">
+<link rel="stylesheet" href="campsites.css">
+</head>
+<body class="bh-page">
+  <div class="bh-page-wrap ty-wrap cs-wrap">
+    <div class="bh-page-head">
+      <div>
+        <div class="crumb">Campsites</div>
+        <h1><i class="ti ti-tent ty-title-ico"></i><span id="cs-h1">Campgrounds</span></h1>
+      </div>
+      <div id="cs-acts" class="lb-acts"></div>
+    </div>
+    <div id="cs"><div class="bh-empty">Loading…</div></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../auth/config.js"></script>
+  <script src="../auth/auth.js" data-root="../"></script>
+  <script src="../auth/perms.js"></script>
+  <script src="../auth/track.js"></script>
+  <script src="data.js"></script>
+  <script src="campsites.js"></script>
+</body>
+</html>

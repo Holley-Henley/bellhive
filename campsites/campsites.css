@@ -1,0 +1,115 @@
+/* bellhive99.com - CAMPSITES. Builds on auth/auth.css and audiobooks/audiobooks.css. */
+.cs-wrap { max-width: 1180px; }
+#cs-stats { margin-bottom: 14px; }
+.cs-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.cs-tabs { display: inline-flex; border: 1px solid var(--bh-border2); border-radius: var(--bh-r); overflow: hidden; background: #fff; }
+.cs-tabs button { border: 0; background: none; padding: 7px 12px; cursor: pointer; font: 600 13px var(--bh-font); color: var(--bh-text2); display: inline-flex; gap: 5px; align-items: center; }
+.cs-tabs button + button { border-left: 1px solid var(--bh-border2); }
+.cs-tabs button.on { background: var(--bh-brand); color: #fff; }
+.cs-tabs button.on .ty-sub { color: rgba(255,255,255,.7); }
+
+/* filters */
+.cs-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
+.cs-filters .sp { flex: 1; }
+.cs-chk { display: inline-flex; gap: 5px; align-items: center; font: 600 13px var(--bh-font); color: var(--bh-text2); cursor: pointer; padding: 6px 10px; border: 1px solid var(--bh-border2); border-radius: var(--bh-r); background: #fff; }
+.cs-chk input { accent-color: var(--bh-brand); margin: 0; }
+.cs-count { font-size: 12px; color: var(--bh-text3); margin: 0 2px 8px; }
+
+/* campground cards */
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.cs-card { background: #fff; border: 1px solid var(--bh-border); border-radius: var(--bh-rl); overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; min-width: 0; }
+.cs-card:hover, .cs-card:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(42,34,22,.14); outline: none; }
+.cs-cover { position: relative; aspect-ratio: 16 / 10; background: var(--bh-surface2); display: flex; align-items: center; justify-content: center; color: var(--bh-text3); }
+.cs-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-cover > .ti { font-size: 40px; opacity: .5; }
+.cs-flag { position: absolute; left: 8px; top: 8px; font: 700 10px var(--bh-font); letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 20px; background: rgba(255,255,255,.92); color: var(--bh-text2); }
+.cs-flag.ok { background: var(--bh-green); color: #fff; }
+.cs-flag.rg { left: auto; right: 8px; background: rgba(42,34,22,.85); color: #fff; text-transform: none; }
+.cs-card-body { padding: 10px 12px 12px; }
+.cs-card-title { font: 700 17px/1.2 var(--bh-display); }
+.cs-card-meta { display: flex; gap: 8px; align-items: center; margin-top: 5px; min-width: 0; }
+.cs-stars { color: #d99a1c; letter-spacing: 1px; font-size: 13px; white-space: nowrap; }
+.cs-stars.lg { font-size: 18px; }
+
+/* site cards */
+.cs-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.cs-site { display: flex; gap: 10px; background: #fff; border: 1px solid var(--bh-border); border-radius: var(--bh-rl); padding: 8px; cursor: pointer; min-width: 0; }
+.cs-site:hover, .cs-site:focus-visible { border-color: var(--bh-accent); background: #fffdf8; outline: none; }
+.cs-site-pic { position: relative; width: 96px; height: 96px; flex: none; border-radius: 6px; overflow: hidden; background: var(--bh-surface2); display: flex; align-items: center; justify-content: center; color: var(--bh-text3); }
+.cs-site-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-site-pic > .ti { font-size: 22px; opacity: .5; }
+.cs-pic-n { position: absolute; right: 4px; bottom: 4px; font: 700 10px var(--bh-font); background: rgba(0,0,0,.6); color: #fff; padding: 1px 5px; border-radius: 10px; display: inline-flex; gap: 2px; align-items: center; }
+.cs-site-body { min-width: 0; flex: 1; }
+.cs-site-title { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.cs-site-title b { font: 700 16px var(--bh-display); }
+.cs-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.cs-tag { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 20px; background: var(--bh-surface2); color: var(--bh-text2); border: 1px solid var(--bh-border); white-space: nowrap; }
+.cs-tag .ti { font-size: 12px; }
+.cs-tag.pv { background: #efeafc; color: #4b3a8a; border-color: #dcd3f5; }
+.cs-tag.sh { background: var(--bh-green-bg); color: var(--bh-green); border-color: #cfe8d9; }
+.cs-tag.sh.listed { border-style: dashed; }
+.cs-tag.bt { background: var(--bh-honey-bg); color: #6b4a07; border-color: #ecd9a8; }
+.cs-tag.wt { background: #e8f3fb; color: #1f5f8b; border-color: #cde3f3; }
+.cs-procon { display: flex; flex-direction: column; gap: 1px; margin-top: 5px; font-size: 12px; }
+.cs-procon .pro { color: var(--bh-green); }
+.cs-procon .con { color: var(--bh-red); }
+
+/* one campground */
+.cs-back { margin-bottom: 10px; }
+.cs-cg { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; padding: 14px; margin-bottom: 12px; }
+.cs-cg-cover { aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--bh-surface2); display: flex; align-items: center; justify-content: center; color: var(--bh-text3); }
+.cs-cg-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-cg-cover > .ti { font-size: 48px; opacity: .5; }
+.cs-cg-flags { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.cs-cg-flags .cs-flag { position: static; }
+.cs-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 13px; }
+.cs-facts dt { color: var(--bh-text3); font-weight: 600; }
+.cs-facts dd { margin: 0; color: var(--bh-text); overflow-wrap: anywhere; }
+.cs-notes { font-size: 13px; color: var(--bh-text2); margin: 10px 0 0; }
+.cs-cg-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.cs-docs { margin-top: 10px; }
+.cs-desc { padding: 10px 14px; margin-bottom: 12px; font-size: 13px; color: var(--bh-text2); }
+.cs-desc summary { cursor: pointer; font-weight: 600; color: var(--bh-text); }
+
+/* maps */
+.cs-map { height: 360px; border-radius: var(--bh-rl); overflow: hidden; border: 1px solid var(--bh-border); margin-bottom: 12px; background: var(--bh-surface2); }
+.cs-map.lg { height: 560px; }
+.cs-dot span { display: block; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); box-sizing: border-box; }
+.cs-pop { display: flex; flex-direction: column; gap: 4px; font: 13px var(--bh-font); min-width: 140px; }
+.cs-legend { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; white-space: normal; }
+.cs-legend .k { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-left: 8px; }
+.cs-legend .k.g { background: #1e7e4a; } .cs-legend .k.y { background: #e9a21f; } .cs-legend .k.n { background: #948a77; }
+
+/* site window */
+.cs-gallery { margin-bottom: 14px; }
+.cs-big-wrap { position: relative; background: #111; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; height: min(60vh, 520px); }
+.cs-big { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.cs-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.85); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.cs-nav .ti { font-size: 22px; }
+.cs-nav.prev { left: 10px; } .cs-nav.next { right: 10px; }
+.cs-cap { margin: 6px 2px; white-space: normal; }
+.cs-thumbs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+.cs-thumbs img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; cursor: pointer; opacity: .65; flex: none; border: 2px solid transparent; }
+.cs-thumbs img.on { opacity: 1; border-color: var(--bh-accent); }
+.cs-nopic { display: flex; gap: 8px; align-items: center; color: var(--bh-text3); font-size: 13px; padding: 12px; background: var(--bh-surface2); border-radius: 8px; margin-bottom: 14px; }
+.cs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.cs-h3 { font: 700 15px var(--bh-display); letter-spacing: .3px; margin: 10px 0 6px; color: #6b4a07; text-transform: uppercase; }
+
+/* editing */
+.cs-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; }
+.cs-form select, .cs-form input { width: 100%; }
+.cs-boxes { display: flex; gap: 12px; flex-wrap: wrap; padding: 4px 0; }
+.cs-boxes label { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; text-transform: capitalize; }
+
+/* recreation.gov window */
+.cs-rg-q { display: flex; gap: 8px; margin-bottom: 8px; }
+.cs-rg-q input { flex: 1; }
+.cs-rg { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 50vh; overflow: auto; }
+.cs-rg-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--bh-border); border-radius: var(--bh-r); background: #fff; }
+
+@media (max-width: 760px) {
+  .cs-cg { grid-template-columns: minmax(0, 1fr); }
+  .cs-sites { grid-template-columns: minmax(0, 1fr); }
+  .cs-map.lg { height: 420px; }
+  .ty-tiles { grid-template-columns: repeat(2, 1fr); }
+}

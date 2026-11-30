@@ -38,6 +38,10 @@
     { section: 'music', label: 'Music', items: [
       { key: 'music_library', label: 'Library', href: 'music/library.html', note: 'shared - everyone it is on for sees the whole collection', def: false },
     ] },
+    { section: 'campsites', label: 'Campsites', items: [
+      { key: 'campsites', label: 'Campgrounds & campsites (see)', href: 'campsites/index.html', note: 'shared - everyone it is on for sees every campground, rating and photo', def: false },
+      { key: 'campsites_edit', label: 'Campsites - can add and change', note: 'edit ratings / notes, refresh from recreation.gov (also lets them see it)', def: false },
+    ] },
     { section: 'health', label: 'Health and Fitness', items: [
       { key: 'workout',   label: 'Workout', href: 'workout/index.html', note: 'each person only ever sees their own log' },
       { key: 'bloodpressure', label: 'Blood Pressure', href: 'bloodpressure/index.html', note: 'each person only ever sees their own readings' },
